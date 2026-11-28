@@ -110,6 +110,52 @@ export interface UiActionContext extends Context {
     recordAudio(durationMs?: number): Promise<{ mimeType: 'audio/mp4'; base64: string }>;
   };
 }
+export type PlatformEditorField = {
+  id: string; label: string; type: 'text' | 'multiline' | 'number' | 'toggle' | 'single' | 'multi';
+  options?: string[]; required?: boolean;
+};
+type PlatformWorldEntry = {
+  title?: string; content?: string; category?: string; keywords?: string[];
+  importance?: 1 | 2 | 3 | 4 | 5; enabled?: boolean;
+};
+type PlatformProvider = { type: 'chat' | 'stt' | 'tts'; name: string; url: string; model: string };
+type PlatformTask = { title: string; runAt: string; prompt?: string; frequency?: 'once' | 'daily'; enabled?: boolean };
+export type PlatformEditorOperations = {
+  'stickers.add': {category: string; imageBase64?: string; enabled?: boolean};
+  'stickers.update': {id: string; category?: string; enabled?: boolean};
+  'stickers.delete': {id: string};
+  'worldBook.list': {robotId: string};
+  'worldBook.add': {robotId: string; content: string} & PlatformWorldEntry;
+  'worldBook.update': {robotId: string; id: string} & PlatformWorldEntry;
+  'worldBook.delete': {robotId: string; id: string};
+  'robot.update': {robotId: string; name?: string; personality?: string; speakingStyle?: string;
+    avatar?: 'pick' | 'clear'; chatBackground?: 'pick' | 'clear'; chatModel?: string; backupModel?: string};
+  'providers.list': Record<never, never>;
+  'providers.add': PlatformProvider;
+  'providers.update': Pick<PlatformProvider, 'type'> & Partial<PlatformProvider> & {id: string; replaceKey?: boolean};
+  'skills.list': Record<never, never>;
+  'skills.install': Record<never, never>;
+  'skills.update': {id: string; enabled: boolean};
+  'mcp.list': Record<never, never>;
+  'mcp.add': {name: string; url: string; replaceKey?: boolean; enabled?: boolean};
+  'mcp.update': {id: string; name?: string; url?: string; replaceKey?: boolean; enabled?: boolean};
+  'mcp.tool': {id: string; toolId: string; enabled: boolean};
+  'mcp.connect': {id: string};
+  'tasks.list': {robotId: string};
+  'tasks.add': {robotId: string} & PlatformTask;
+  'tasks.update': {robotId: string; id: string} & Partial<PlatformTask>;
+  'tasks.delete': {robotId: string; id: string};
+  'proactive.get': Record<never, never>;
+  'proactive.update': {enabled?: boolean; minMinutes?: number; maxMinutes?: number};
+  'appearance.update': {theme: 'default' | 'wechat' | 'qq' | 'telegram'};
+  'user.request': {title: string; message: string; fields?: PlatformEditorField[]};
+};
+export type PlatformEditorResult = {ok: false; error: string} |
+  {ok: true; id?: string; enabled?: boolean; duplicate?: boolean; minMinutes?: number; maxMinutes?: number; nativeAlarmScheduled?: boolean;
+   values?: Record<string, string | string[] | boolean | number>;
+   providers?: {id: string; type: PlatformProvider['type']; name: string; model: string; maskedKey: string}[];
+   entries?: Json[]; skills?: Json[]; servers?: Json[]; tasks?: Json[]};
+
 export interface Tide {
   readonly device: {
     hasPermission(permission: DevicePermission): Promise<boolean>;
@@ -164,6 +210,13 @@ export interface Tide {
     listModels(): Promise<{id: string; name: string; models: string[]}[]>;
     generate(options: AIOptions): Promise<{text: string; model: string; requestId: string}>;
     cancel(requestId: string): Promise<boolean>;
+  };
+  /** Runs only after foreground native approval; no raw secret or local file paths are returned. */
+  readonly platform: {
+    execute<K extends keyof PlatformEditorOperations>(
+      operation: K, ...args: {} extends PlatformEditorOperations[K]
+        ? [arguments?: PlatformEditorOperations[K]] : [arguments: PlatformEditorOperations[K]]
+    ): Promise<PlatformEditorResult>;
   };
   readonly files: PrivateFiles;
   readonly apiVersion: 1;
