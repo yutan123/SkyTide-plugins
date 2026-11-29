@@ -31,6 +31,10 @@ export interface Chat {
   getRecentMessages(options?: {limit?: number}): Promise<Message[]>;
   getUnreadCount(): Promise<number>;
   sendText(options: {text: string; requestId: string}): Promise<Receipt>;
+  /** Sequential and non-atomic; non-empty list of texts with distinct request IDs. */
+  sendTextBatch(messages: {text: string; requestId: string}[]): Promise<Receipt[]>;
+  /** Durable one-shot text, due in the next year. Requires chat.send and tasks. */
+  scheduleText(options: {id: string; at: number; text: string}): Promise<{id: string; status: 'pending'}>;
   sendImage(options: MediaOptions): Promise<Receipt>;
   sendVideo(options: MediaOptions): Promise<Receipt>;
   sendAudio(options: MediaOptions): Promise<Receipt>;
@@ -50,7 +54,7 @@ export interface Media {
   inspect(resourceId: string): Promise<MediaResource>;
   release(resourceId: string): Promise<boolean>;
 }
-export interface TaskStatus { id: string; due_at: number; interval_ms: number; state: 'pending' | 'running' | 'completed' | 'cancelled' | 'failed'; attempts: number; error: string | null }
+export interface TaskStatus { id: string; due_at: number; interval_ms: number; kind: 'event' | 'sendText'; state: 'pending' | 'running' | 'completed' | 'cancelled' | 'failed'; attempts: number; error: string | null }
 export interface Tasks {
   list(): Promise<TaskStatus[]>;
   /** Epoch milliseconds, up to one year ahead. IDs are unique per plugin. */
@@ -60,6 +64,18 @@ export interface Tasks {
   cancel(id: string): Promise<boolean>;
 }
 export interface ChatEvent { botId: string; messageId: string | null; message: Message }
+export interface ReplyDraft {
+  botId: string;
+  messages: string[];
+  hasMedia: boolean;
+  hasInnerThought: boolean;
+}
+export interface ReplyDecision {
+  messages?: string[];
+  cancel?: boolean;
+  hideInnerThought?: boolean;
+  hideMedia?: boolean;
+}
 export interface TaskEvent { id: string; botId: string; scheduledAt: number; payload: Json }
 export interface Context { readonly chat: Chat; readonly media: Media; readonly tasks: Tasks; readonly notifications: {show(options: {title: string; body: string}): Promise<null>} }
 export interface RequestOptions {
@@ -116,7 +132,7 @@ export type PlatformEditorField = {
 };
 type PlatformWorldEntry = {
   title?: string; content?: string; category?: string; keywords?: string[];
-  importance?: 1 | 2 | 3 | 4 | 5; enabled?: boolean;
+  importance?: 1 | 2 | 3 | 4 | 5;
 };
 type PlatformProvider = { type: 'chat' | 'stt' | 'tts'; name: string; url: string; model: string };
 type PlatformTask = { title: string; runAt: string; prompt?: string; frequency?: 'once' | 'daily'; enabled?: boolean };
@@ -227,6 +243,7 @@ export interface Tide {
   on(event: 'overlay.message', handler: (payload: {data: Json}) => void | Promise<void>): void;
   on(event: 'context.build', handler: (payload: {botId: string; text: string}) => {context: string} | void | Promise<{context: string} | void>): void;
   on(event: 'chat.message' | 'chat.sent', handler: (payload: ChatEvent, context: Context) => void | Promise<void>): void;
+  on(event: 'chat.reply.before', handler: (payload: ReplyDraft, context: Context) => ReplyDecision | void | Promise<ReplyDecision | void>): void;
   on(event: 'task.trigger', handler: (payload: TaskEvent, context: Context) => void | Promise<void>): void;
   on(event: string, handler: (payload: Json, context: Context) => Json | void | Promise<Json | void>): void;
   readonly storage: {

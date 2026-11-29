@@ -121,6 +121,8 @@ def validate(src):
         raise ValueError('manifest must be an object')
     if not isinstance(m.get('id'), str) or not re.fullmatch(r'skytide[a-z0-9_.-]{0,57}', m['id'], re.IGNORECASE):
         raise ValueError('plugin id must start with skytide (case-insensitive), use letters/digits/._-, and be at most 64 characters')
+    if m['id'].lower() == 'skytide.builtin.platform-editor':
+        raise ValueError('plugin id is reserved for the built-in SkyTide Platform Editor')
     if not isinstance(m.get('name'), str) or not m['name'].strip() or len(m['name']) > 80:
         raise ValueError('invalid plugin name')
     if not isinstance(m.get('version'), str) or not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?', m['version']):
@@ -128,11 +130,14 @@ def validate(src):
     if m.get('apiVersion', 1) != 1:
         raise ValueError('unsupported apiVersion')
     capabilities = {'chat.files', 'chat.read', 'chat.send', 'media.download', 'invocation.context', 'modules.commonjs', 'resources.read', 'ui.web', 'events.chat', 'tasks', 'notifications', 'network.transfer', 'media.requestHeaders', 'network.originPatterns', 'files', 'network.files', 'media.process', 'schema.nested', 'config.ui', 'storage.large', 'tasks.recurring', 'workers', 'runtime.sleep', 'database', 'database.vector', 'ai', 'commands', 'chat.messageActions', 'events.priority', 'network.sockets', 'network.websocket', 'network.stream', 'network.binary', 'network.endpoints', 'crypto', 'auth.pkce', 'auth.oauth', 'credentials', 'background.send', 'background.generate', 'context.inject', 'context.prompts', 'platform.editor', 'appearance.launchAnimation'}
-    capabilities.update({'appearance.launchAnimation.script', 'appearance.interfaceTheme'})
-    for field, allowed in [('permissions', {'workers', 'database', 'ai', 'storage', 'files', 'media.process', 'network', 'chat.read', 'chat.send', 'media.download', 'tasks', 'notifications', 'network.sockets', 'network.cleartext', 'network.local', 'auth.browser', 'credentials', 'background.send', 'background.generate', 'context.inject', 'platform.editor'}), ('requiredCapabilities', capabilities), ('hooks', {'context.build', 'tool.before', 'tool.after', 'app.ready', 'chat.message', 'chat.sent', 'task.trigger'})]:
+    capabilities.update({'appearance.launchAnimation.script', 'appearance.interfaceTheme', 'chat.reply.intercept', 'chat.scheduleText'})
+    for field, allowed in [('permissions', {'workers', 'database', 'ai', 'storage', 'files', 'media.process', 'network', 'chat.read', 'chat.send', 'chat.reply.intercept', 'media.download', 'tasks', 'notifications', 'network.sockets', 'network.cleartext', 'network.local', 'auth.browser', 'credentials', 'background.send', 'background.generate', 'context.inject', 'platform.editor'}), ('requiredCapabilities', capabilities), ('hooks', {'context.build', 'tool.before', 'tool.after', 'app.ready', 'chat.message', 'chat.sent', 'chat.reply.before', 'task.trigger'})]:
         values = m.get(field, [])
         if not isinstance(values, list) or any(not isinstance(v, str) or v not in allowed for v in values):
             raise ValueError('unsupported ' + field)
+
+    if 'chat.reply.before' in m.get('hooks', []) and 'chat.reply.intercept' not in m.get('permissions', []):
+        raise ValueError('chat.reply.before requires chat.reply.intercept')
 
     if 'systemPermissions' in m:
         values = m['systemPermissions']

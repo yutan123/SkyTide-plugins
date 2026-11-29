@@ -1,0 +1,12 @@
+{
+  "apiVersion": 1,
+  "id": "skytide.example.reply_interceptor",
+  "name": "回复拦截示例",
+  "version": "1.0.0",
+  "description": "演示按标记拆分、取消和延时发送机器人回复",
+  "author": "SkyTide",
+  "entry": "main.js",
+  "permissions": ["chat.reply.intercept", "chat.send", "tasks"],
+  "requiredCapabilities": ["chat.reply.intercept", "chat.scheduleText", "chat.send", "tasks"],
+  "hooks": ["chat.reply.before"]
+}

@@ -13,6 +13,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ToolingTests(unittest.TestCase):
+    def test_platform_editor_id_is_reserved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            src = Path(folder)
+            (src / 'main.js').write_text('', encoding='utf-8')
+            (src / 'manifest.json').write_text(json.dumps({
+                'id': 'SkyTide.Builtin.Platform-Editor',
+                'name': 'Reserved',
+                'version': '1.0.0',
+                'entry': 'main.js',
+            }), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'reserved'):
+                validate(src)
+
     def test_configuration_metadata(self):
         from config_ui import validate_config_ui
         for kind in ('provider', 'bot'):
@@ -145,6 +158,23 @@ class ToolingTests(unittest.TestCase):
                             [{**action, 'extra': True}]):
                 with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                     check(invalid)
+
+    def test_reply_interception_requires_its_own_permission(self):
+        with tempfile.TemporaryDirectory() as folder:
+            src = Path(folder)
+            (src / 'main.js').write_text("tide.on('chat.reply.before', () => {});")
+            manifest = {
+                'id': 'skytide.test.reply', 'name': 'Reply', 'version': '1.0.0',
+                'entry': 'main.js', 'hooks': ['chat.reply.before'],
+                'requiredCapabilities': ['chat.reply.intercept'],
+                'permissions': ['chat.read', 'chat.send'],
+            }
+            (src / 'manifest.json').write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, 'requires chat.reply.intercept'):
+                validate(src)
+            manifest['permissions'].append('chat.reply.intercept')
+            (src / 'manifest.json').write_text(json.dumps(manifest))
+            self.assertTrue(validate(src))
 
     def test_endpoint_grants(self):
         with tempfile.TemporaryDirectory(prefix='.endpoint-test-', dir=ROOT) as folder:

@@ -94,3 +94,33 @@ await context.tasks.cancel('hourly');
 `list()` 返回最近到期的最多 100 条记录，字段为 `id/due_at/state/attempts/error/interval_ms`。`interval_ms` 为 0 表示单次任务；`attempts` 表示当前周期的领取次数。任务和私有文件在插件更新后保留，卸载时清除。
 
 周期发送的幂等键应包含计划时间，例如 `requestId: 'task-' + event.id + '-' + event.scheduledAt`，这样不同周期可以分别发送，中断重试仍使用相同键。时间表示最早执行时间，应用和后台服务退出期间不会唤醒系统。
+
+## 发出前拦截机器人回复
+
+清单声明 `hooks: ["chat.reply.before"]`，并把 `chat.reply.intercept` 加到
+`permissions` 和 `requiredCapabilities`。插件必须启用并作用于当前机器人。
+此事件在普通聊天及共用模型管线的后台主动联系、定时生成等回复中触发，
+发生在回复首次展示和写入之前；不会重写历史消息，也不拦截插件自己另发的消息。
+启用拦截后，仍可流式请求模型，但原始字词不会直接显示在聊天中。
+
+- `draft.messages` 是当前待发的正文数组；没有内心独白正文、媒体路径或模型凭据。
+  `hasInnerThought` / `hasMedia` 只表示相应内容是否存在。
+- 返回 `{messages: ["改写后的第一条", "第二条"]}` 可以改写、增删和重排正文。
+  空数组只移除正文；`hideMedia: true` 和 `hideInnerThought: true` 可分别去掉媒体和独白。
+  返回 `{cancel: true}` 取消整轮原回复，不会触发其 `chat.sent`。
+- 不返回值表示放行。建议每个插件只注册一个此事件处理器。
+  多个插件按 `eventPriority` 从高到低处理，同优先级按插件 ID 排序。
+  单次处理最多等待约 1 秒，全部回调共享约 3 秒；错误或非法结果保留上一份有效回复。
+  改写后的正文不设条数上限，每条最多 16,000 字符，总长最多 64,000 字符。
+- `context.chat.sendTextBatch([{text, requestId}, ...])` 依序另外发送文字消息，不设固定条数上限，
+  需要 `chat.send`。请求 ID 不能重复。批量发送不是原子的，失败前已发送的消息不会撤回。
+- `context.chat.scheduleText({id, at, text})` 需要 `chat.send` 和 `tasks`，无需声明
+  `task.trigger`；建议在 `requiredCapabilities` 中声明 `chat.scheduleText`。用未来一年内的
+  Unix 毫秒时间，文本最长 4,000 字符，任务 ID 最长 85 字符。
+  可通过 `context.tasks.list()` 查看，`context.tasks.update({id, at})` 改期，
+  `context.tasks.cancel(id)` 取消。任务保存在本地，在应用或持久服务的任务轮询中投递，
+  不保证准点；应用和服务都不运行时，会在下次轮询时处理，不会为此单独唤醒 Android。
+- 取消原回复不会撤销插件已经执行的发送、排程或模型工具操作。建议把较慢的工作移到任务中，
+  并检查排程成功后再取消原回复。
+
+可参考 `examples/reply_interceptor`。示例仅处理带有演示标记的机器人正文。
