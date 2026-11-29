@@ -6,9 +6,9 @@
       "author": "yutan123",
       "description": "从表情站搜索并发送表情包图片，免费免密钥搜索",
       "repository": "https://github.com/qq3438802170-gif/skytide_meme_search",
-      "version": "1.0.2",
-      "commit": "b48eac0ee2c7e87dc08dc57e571a52d30ff5a5d8",
-      "changelog": "优化了已知问题"
+      "version": "1.1.0",
+      "commit": "40dd3d6b33fe7daf96d945bf5314e7b3200ee5cb",
+      "changelog": "一次调用即可搜索并发送；搜索请求 20 秒超时，下载失败时回退为按图片 URL 发送；新增 /meme 命令；优先避开最近发送过的图片，过滤广告图与重复结果；结果不足时自动扩展同义词；增加解析兜底与状态字段，区分站点结构变化与无结果。"
     },
     {
       "id": "skytide_mail_notify",
