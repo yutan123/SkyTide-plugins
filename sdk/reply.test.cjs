@@ -11,6 +11,28 @@ const deliver = (mock, messages, token = 'reply-scope') => mock.dispatch('event'
   __tideEvent: true, contextToken: token, payload: draft(messages),
 });
 
+test('scoped wait chunks long delays without losing scope and stops on cancellation', async () => {
+  let rejectWait = false;
+  const mock = createMock({handlers: {
+    'runtime.sleep': () => { if (rejectWait) throw new Error('context ended'); },
+    'chat.sendText': () => ({messageId: 'sent'}),
+  }});
+  mock.load(`tide.on('chat.reply.before', async (_, ctx) => {
+    await ctx.sleep(125000);
+    await ctx.chat.sendText({requestId: 'after', text: 'after'});
+  });`);
+  await deliver(mock, []);
+  assert.deepEqual(mock.calls.map(({method, args}) => [method, args.ms, args.contextToken]), [
+    ['runtime.sleep', 60000, 'reply-scope'],
+    ['runtime.sleep', 60000, 'reply-scope'],
+    ['runtime.sleep', 5000, 'reply-scope'],
+    ['chat.sendText', undefined, 'reply-scope'],
+  ]);
+  rejectWait = true;
+  await assert.rejects(deliver(mock, []), /context ended/);
+  assert.equal(mock.calls.length, 5);
+});
+
 test('example rewrites or cancels a draft and schedules delayed replacement', async () => {
   const mock = createMock({handlers: {
     'chat.scheduleText': args => ({id: args.id, status: 'pending'}),
@@ -41,4 +63,18 @@ test('batch validates every item before sending and preserves order and scope', 
   ]);
   const many = Array.from({length: 32}, (_, index) => 'part-' + index);
   assert.deepEqual(clean(await deliver(mock, many)), many.map(messageId => ({messageId})));
+});
+
+test('paced example sends each segment after the requested spacing', async () => {
+  const mock = createMock({handlers: {
+    'runtime.sleep': () => null,
+    'chat.sendText': args => ({messageId: args.requestId}),
+  }});
+  mock.load(fs.readFileSync(path.join(__dirname, '../examples/reply_interceptor/main.js'), 'utf8'));
+  assert.deepEqual(clean(await deliver(mock, ['[demo:pace] one | two | three'])), {cancel: true});
+  assert.deepEqual(mock.calls.map(({method, args}) => [method, args.text ?? args.ms]), [
+    ['chat.sendText', 'one'], ['runtime.sleep', 2500],
+    ['chat.sendText', 'two'], ['runtime.sleep', 2500],
+    ['chat.sendText', 'three'],
+  ]);
 });

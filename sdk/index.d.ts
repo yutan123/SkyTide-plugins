@@ -77,7 +77,7 @@ export interface ReplyDecision {
   hideMedia?: boolean;
 }
 export interface TaskEvent { id: string; botId: string; scheduledAt: number; payload: Json }
-export interface Context { readonly chat: Chat; readonly media: Media; readonly tasks: Tasks; readonly notifications: {show(options: {title: string; body: string}): Promise<null>} }
+export interface Context { sleep(ms: number): Promise<void>; readonly chat: Chat; readonly media: Media; readonly tasks: Tasks; readonly notifications: {show(options: {title: string; body: string}): Promise<null>} }
 export interface RequestOptions {
   url: string;
   method?: 'GET' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

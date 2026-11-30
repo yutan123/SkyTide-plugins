@@ -1,6 +1,6 @@
 # SkyTide 平台编辑器
 
-平台编辑器由 SkyTide App 内置，默认开启，在 App 的插件列表里可以关闭，不能卸载或单独更新。关闭后，机器人工具和第三方插件的 `tide.platform.execute` 都不可用。开启后，机器人的普通编辑不需要逐次确认；需要用户输入、选择文件或提供凭据的操作仍使用原生界面。下面的逐次确认规则只适用于第三方插件。内置 ID `skytide.builtin.platform-editor` 保留，不可用于第三方插件包。
+平台编辑器由 SkyTide App 内置，位于已安装插件列表底部，不能卸载或单独更新。卡片的开关默认开启，只控制是否向机器人提供平台编辑工具，不影响第三方插件的 `tide.platform.execute`。开启后，机器人的普通编辑不需要逐次确认；需要用户输入、选择文件或提供凭据的操作仍使用原生界面。下面的逐次确认规则只适用于第三方插件。内置 ID `skytide.builtin.platform-editor` 保留，不可用于第三方插件包。
 
 插件在清单中把 `platform.editor` 加入 `permissions` 和 `requiredCapabilities`，通过 `tide.platform.execute(operation, args)` 使用。建议从用户主动操作（例如聊天命令）进入；不要从通知、定时任务、启动钩子或循环中自动弹窗。运行环境必须在 App 前台，每次请求由宿主原生界面显示真实来源，用户确认后才读写；取消、离开前台或超时不会将待确认内容保存为草稿。同时只处理一个请求。
 

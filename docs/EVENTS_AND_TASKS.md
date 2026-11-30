@@ -110,17 +110,22 @@ await context.tasks.cancel('hourly');
   返回 `{cancel: true}` 取消整轮原回复，不会触发其 `chat.sent`。
 - 不返回值表示放行。建议每个插件只注册一个此事件处理器。
   多个插件按 `eventPriority` 从高到低处理，同优先级按插件 ID 排序。
-  单次处理最多等待约 1 秒，全部回调共享约 3 秒；错误或非法结果保留上一份有效回复。
+  异步回调不设总等待时限；回复会等处理器返回才继续。用户取消回复时，宿主停止等待并撤销该次调用上下文。
+  错误或非法结果保留上一份有效回复，同步 JS 的执行预算不变。
   改写后的正文不设条数上限，每条最多 16,000 字符，总长最多 64,000 字符。
 - `context.chat.sendTextBatch([{text, requestId}, ...])` 依序另外发送文字消息，不设固定条数上限，
   需要 `chat.send`。请求 ID 不能重复。批量发送不是原子的，失败前已发送的消息不会撤回。
 - `context.chat.scheduleText({id, at, text})` 需要 `chat.send` 和 `tasks`，无需声明
-  `task.trigger`；建议在 `requiredCapabilities` 中声明 `chat.scheduleText`。用未来一年内的
-  Unix 毫秒时间，文本最长 4,000 字符，任务 ID 最长 85 字符。
+  `task.trigger`；建议在 `requiredCapabilities` 中声明 `chat.scheduleText`。传入未来的
+  Unix 毫秒时间（JavaScript 安全整数），不设最远排程期限。文本最长 4,000 字符，任务 ID 最长 85 字符。
   可通过 `context.tasks.list()` 查看，`context.tasks.update({id, at})` 改期，
-  `context.tasks.cancel(id)` 取消。任务保存在本地，在应用或持久服务的任务轮询中投递，
+  `context.tasks.cancel(id)` 取消。普通 `tasks.schedule` 建立的事件任务仍只允许排到一年内；
+  用 `tasks.update` 将普通任务改期到一年以后不会生效。任务保存在本地，在应用或持久服务的任务轮询中投递，
   不保证准点；应用和服务都不运行时，会在下次轮询时处理，不会为此单独唤醒 Android。
-- 取消原回复不会撤销插件已经执行的发送、排程或模型工具操作。建议把较慢的工作移到任务中，
-  并检查排程成功后再取消原回复。
+- 取消原回复不会撤销插件已经执行的发送、排程或模型工具操作。应用运行时可在回调内
+  逐条 `await context.chat.sendText(...)`，并用 `await context.sleep(ms)` 在各段之间等待。
+  拦截回调的 `context.sleep` 不设固定时长上限，取消回复会结束这次等待；全局 `tide.sleep` 的规则不变。
+  长延迟或需要跨重启时，为每段设置不同的 `at`，
+  并在排程成功后才取消原回复，无需让回调一直挂起。
 
 可参考 `examples/reply_interceptor`。示例仅处理带有演示标记的机器人正文。
