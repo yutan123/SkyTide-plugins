@@ -13,6 +13,27 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ToolingTests(unittest.TestCase):
+    def test_conflict_declarations(self):
+        with tempfile.TemporaryDirectory() as folder:
+            src = Path(folder)
+            (src / 'main.js').write_text('', encoding='utf-8')
+            manifest = {'id': 'skytide.example', 'name': 'Example',
+                        'version': '1.0.0', 'entry': 'main.js'}
+
+            def check(value):
+                (src / 'manifest.json').write_text(json.dumps({
+                    **manifest, 'conflicts': value,
+                }), encoding='utf-8')
+                return validate(src)
+
+            self.assertTrue(check(['SkyTide.Other']))
+            for value in (None, 'skytide.other', [False], ['other'],
+                          ['skytide.other', 'SkyTide.Other'],
+                          ['SkyTide.Example'], ['skytide.builtin.platform-editor'],
+                          [f'skytide.test-{i}' for i in range(65)]):
+                with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'conflicts'):
+                    check(value)
+
     def test_platform_editor_id_is_reserved(self):
         with tempfile.TemporaryDirectory() as folder:
             src = Path(folder)

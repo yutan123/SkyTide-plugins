@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 包管理 | `lib/plugin_system.dart`、`lib/plugin_archive.dart` | ZIP 校验、临时目录安装、数据库元信息、配置安全存储 |
 | 生命周期与宿主 | `lib/plugin_service.dart` | 启停、配置重载、工具 schema/调用、Hook、权限和资源清理 |
-| JavaScript | `lib/plugin_runtime.dart`、`lib/plugin_transport.dart` | Android 每个运行实例一个独立服务进程，进程内使用 Dart isolate 和独立 QuickJS-NG 引擎，通过受控 JSON IPC 通信 |
+| JavaScript | `lib/plugin_runtime.dart`、`lib/plugin_transport.dart` | Android 在应用外的服务进程池中执行，每个实例有自己的 Dart isolate 和 QuickJS-NG 引擎，通过受控 JSON IPC 通信 |
 | SDK | `assets/plugin_sdk.js` | `tide` 全局对象、Promise RPC、工具/事件注册 |
 | 消息与媒体 | `plugin_chat_session.dart`、`plugin_chat_host.dart`、`plugin_media_contract.dart` | 调用上下文、消息投递、媒体下载与资源管理 |
 | UI | `lib/plugin_ui_page.dart` | 用 Flutter 组件渲染声明式 JSON，按钮事件进入插件运行时 |
@@ -21,7 +21,7 @@
 
 启动时恢复数据库中已启用的插件。脚本插件的启用操作会加载配置、执行入口、核对工具声明与注册、等待 `activate`，成功后才写入启用状态。关闭会撤下工具/Hook、取消网络请求、调用 `deactivate` 并释放运行时。保存配置时，已启用的插件会停止后使用新配置重启；重启失败时关闭插件。卸载会删除包文件、元信息、安全配置和私有存储。
 
-后台 Dart isolate 拥有自己的服务实例，按工具请求惰性恢复启用插件；插件不能把进程内变量当成跨 isolate 或跨启动持久状态。持久化使用 `tide.storage`。Android 主应用进程中的前台/后台 Flutter 引擎通过原生协调器共享生命周期锁、存储锁和插件代次。停用、更新、卸载和保存配置会递增代次，广播撤下旧实例并终止对应插件服务进程；工具、Hook、UI 和宿主 API 拒绝旧代次的迟到请求与结果。运行时异常退出时撤下本地工具并关闭网络请求；引擎分离时释放其持有的锁并移除等待者。
+后台 Dart isolate 拥有自己的服务实例，按工具请求惰性恢复启用插件；插件不能把进程内变量当成跨 isolate 或跨启动持久状态。持久化使用 `tide.storage`。Android 主应用进程中的前台/后台 Flutter 引擎通过原生协调器共享生命周期锁、存储锁和插件代次。停用、更新、卸载和保存配置会递增代次，广播撤下旧实例并关闭对应插件执行实例；工具、Hook、UI 和宿主 API 拒绝旧代次的迟到请求与结果。运行时异常退出时撤下本地工具并关闭网络请求；引擎分离时释放其持有的锁并移除等待者。
 
 ## 2. 包结构
 
@@ -87,6 +87,8 @@ ui.json                可选：manifest.ui.entry 指向的 Flutter 声明式布
 所有插件都必须声明 `id`、`name` 和 `version`。普通脚本插件必须声明 `entry`；纯外观插件可省略 `entry`，使用 [`appearance.launchAnimation`](LAUNCH_ANIMATION.md) 或 [`appearance.interfaceTheme`](INTERFACE_THEME.md)。`id` 是 6～64 位，必须以 skytide 开头（不区分大小写），仅允许英文字母、数字、下划线、点和连字符；名称最多 80 字符。版本接受三段数字及可选预发布/构建后缀，不能把其他文本接在三段版本后作为任意后缀。`apiVersion` 默认 1，其他版本拒绝安装。`icon`、`config`、`tools`、`hooks`、`permissions`、`networkOrigins`、`networkEndpoints`、`ui` 均可省略。
 
 工具名须匹配 `[a-zA-Z][a-zA-Z0-9_]{0,39}`，同包内唯一，最多 32 个。AI 侧名称为 `tp_<插件ID的SHA256前16位>_<工具名>`，插件只用自己的原始工具名注册，无需计算宿主前缀。
+
+可选的 `"conflicts": ["skytide.other-plugin"]` 声明已知无法共存的第三方插件，最多 64 个 ID，不区分大小写，不得重复或填写自身及内置插件。任意一方声明即可触发冲突。启用插件或更新已启用插件时，宿主会在启动新代码之前检查此字段和重复的聊天斜杠命令；若冲突，显示插件名称及原因，不停用原有插件。共用权限、Hook 或原始工具名不算冲突。此检查无法发现未声明的脚本行为冲突，也不会自动停用已经同时开启的旧插件。
 
 `entry/icon/ui.entry` 必须是包内安全相对路径且文件存在。入口必须以 `.js` 结尾、最大 2 MiB。`ui.entry` 按 ui.type 指向声明式 JSON 或 HTML；网页界面见第 12 节。
 
@@ -213,7 +215,7 @@ tide.on('ui.action', async ({action, values}) => {
 
 每个引擎 JS heap 上限 32 MB，单次同步 JS 和微任务批次预算约 1 秒，一批最多 1000 个微任务，普通异步调用上限 6 分钟（`chat.reply.before` 不设总等待时限），启动握手上限 6 分钟，退出回调最多等待 2 秒。最多 32 个并发插件调用、64 个并发宿主 RPC。JSON 返回值不能包含循环引用、函数或原生对象；SDK 限制结果序列化长度为 1 MiB 字符。不要把这些阈值当成精确的整个进程内存限额。
 
-Android 使用独立服务进程运行插件，每个实例包含一个 FlutterEngine 和 QuickJS 引擎；最多同时运行 8 个实例。实例启动、调用超时或绑定断开时，宿主关闭该实例。非 Android 平台使用进程内 isolate。32 MB 为 JS heap 上限，不包含 FlutterEngine 等原生内存。Android 插件进程与应用使用同一 UID，进程分离提供崩溃隔离。
+Android 使用与应用进程分开的 8 个服务进程分摊插件实例，而不是限制只能运行 8 个实例。空闲进程优先；均占用时复用负载最低的进程，每个实例仍使用独立的 Dart isolate 和 QuickJS 引擎。单次普通异步调用超时只影响该调用；超时未结束的调用仍占用槽位，全部槽位被超时调用占满后，下一次调用会触发实例回收。实例级致命异常或停用只关闭对应实例；原生崩溃或系统回收进程会中断同一进程内的实例，宿主可按退避策略恢复，不重放旧调用。非 Android 平台使用进程内 isolate。32 MB 为 JS heap 上限，不包含 FlutterEngine 等原生内存；可运行数量也受设备资源限制。Android 插件进程与应用使用同一 UID。
 
 ## 9. 开发与调试
 

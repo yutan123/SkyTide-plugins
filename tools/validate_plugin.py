@@ -123,6 +123,14 @@ def validate(src):
         raise ValueError('plugin id must start with skytide (case-insensitive), use letters/digits/._-, and be at most 64 characters')
     if m['id'].lower() == 'skytide.builtin.platform-editor':
         raise ValueError('plugin id is reserved for the built-in SkyTide Platform Editor')
+    conflicts = m.get('conflicts', [])
+    if not isinstance(conflicts, list) or len(conflicts) > 64 or any(
+        not isinstance(v, str)
+        or not re.fullmatch(r'skytide[a-z0-9_.-]{0,57}', v, re.IGNORECASE | re.ASCII)
+        or v.lower() in (m['id'].lower(), 'skytide.builtin.platform-editor')
+        for v in conflicts
+    ) or len({v.lower() for v in conflicts}) != len(conflicts):
+        raise ValueError('conflicts must list up to 64 unique IDs of other external plugins')
     if not isinstance(m.get('name'), str) or not m['name'].strip() or len(m['name']) > 80:
         raise ValueError('invalid plugin name')
     if not isinstance(m.get('version'), str) or not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?', m['version']):
@@ -209,7 +217,7 @@ def validate(src):
     has_theme = validate_interface_theme(m.get('appearance', {}), package_file)
     if 'entry' not in m and (has_launch or has_theme):
         allowed = {'id', 'name', 'version', 'description', 'author', 'icon',
-                   'apiVersion', 'appearance', 'requiredCapabilities'}
+                   'apiVersion', 'appearance', 'requiredCapabilities', 'conflicts'}
         if set(m) - allowed or (src / 'config.schema.json').is_file():
             raise ValueError('appearance plugins without entry only support appearance and metadata')
     else:
