@@ -1,6 +1,6 @@
 # 插件仓库与市场提交指南
 
-开发者在自己的公开 GitHub 仓库维护插件，通过 [SkyTide-plugins Issues](https://github.com/yutan123/TideBot-plugins/issues/new) 申请收录或更新。市场维护者逐版本审核，将批准版本加入索引。APP 从审核通过的完整提交下载 GitHub 自动生成的 ZIP；不需要发布 Release 附件。
+开发者在自己的公开 GitHub 仓库维护插件，通过 [SkyTide-plugins Issues](https://github.com/yutan123/SkyTide-plugins/issues/new) 申请收录或更新。市场维护者逐版本审核，将批准版本加入索引。APP 从审核通过的完整提交下载 GitHub 自动生成的 ZIP；不需要发布 Release 附件。
 
 ## 仓库结构
 
@@ -90,7 +90,7 @@ ID 必须以 `skytide` 开头，不区分大小写；总长度 6～64，只允�
 
 ## 提交市场审核
 
-1. 打开 [新建 Issue](https://github.com/yutan123/TideBot-plugins/issues/new)。
+1. 打开 [新建 Issue](https://github.com/yutan123/SkyTide-plugins/issues/new)。
 2. 标题填写 `[插件收录] skytide_meme_search 1.0.0`；申请新版本时填写 `[插件更新] skytide_meme_search 1.0.1`。
 3. 正文粘贴填好的完整 JSON，并附上功能说明、配置方法、所需权限与网络域名、测试步骤和结果。涉及外部服务时说明账号或费用要求，不要公开真实密钥。
 4. 选择 **Submit new issue**。按审核反馈修改代码后，在原 Issue 中提供新的完整提交哈希及对应版本，避免让审核者猜测审核目标。
