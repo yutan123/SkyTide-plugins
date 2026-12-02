@@ -28,7 +28,7 @@
       "description": "在机器人回复发出前自动拦截，按设定拆成多条消息；支持智能断句保护、文本清理替换、三档设置、手动 /split 与分段预览",
       "repository": "https://github.com/qq3438802170-gif/skytide_splitter",
       "version": "1.0.0",
-      "commit": "6bdddda765dada0bb133db8a0412d777e798df98",
+      "commit": "b2d6957f987e50d3a10c6b53500129ab67fe1b4a",
       "icon": "market-icon.webp",
       "changelog": "首次发布：机器人回复自动分段；支持长延迟、三档设置、智能断句保护、文本清理替换、手动 /split 与分段预览。"
     }
