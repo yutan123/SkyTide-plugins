@@ -129,3 +129,12 @@ await context.tasks.cancel('hourly');
   并在排程成功后才取消原回复，无需让回调一直挂起。
 
 可参考 `examples/reply_interceptor`。示例仅处理带有演示标记的机器人正文。
+
+## 回复页脚、Token 用量和机器人生活数据
+
+- `chat.reply.footer`：在 manifest 的 `hooks` 和 `permissions` 声明同名项。监听 `tide.on('chat.reply.footer', async ({botId, replyId}, ctx) => ...)`，返回最多 240 字符的单行纯文本，或返回 `null` / 不返回任何内容。一个插件注册多个处理器时，每个都收到原始事件；最后一个显式返回值生效，`null` 可清空先前结果。不同插件的页脚按插件优先级显示。该钩子只用于产生当前回复页脚，不改正文，不进入模型上下文；分段时只在最后一条下显示。钩子超时或报错不会阻止回复。
+- `chat.usage.read`：`ctx.chat.getReplyUsage()` 在页脚钩子里读取当前轮；在有聊天上下文的其他事件或工具里，可用 `getReplyUsage({messageId})` 查询同一机器人的历史助手消息。包括 `requestCount`、`inputTokens`、`outputTokens`、`totalTokens`、`cacheHitTokens`、`cacheMissTokens`、`cacheWriteTokens` 和 `estimatedFields`。用量汇总该轮的模型请求（包括工具调用后的续写），不包含语音合成或插件自己的请求。缓存属于输入统计，不能再加进合计；缓存值 `0` 表示已知为零，`null` 表示至少一笔缺失或不能确定。旧消息没有记录时返回 `null`；删掉存有元数据的末条消息也会删掉该轮页脚和用量。
+- `chat.botData.read`：`ctx.chat.getVitals()` 返回已保存的角色模拟数据，包括心情、压力、身高/体重/体温/心率、健康状态、步数，以及已结束睡眠的分钟数（按结束日归属）。日期和时间以设备当地时间为准，时间戳为 Unix 毫秒。当天未记录步数/睡眠时返回 `null`，不会将昨日记录当成今天。
+- 同一权限下，`ctx.chat.getEncounterDays()` 返回相遇天数（创建当天算第 1 天）；`getTodayQuote()` 返回 `{date, text}`；`getTodayDiary()` 返回 `{date, content, createdAt, updatedAt}`。尚未生成的今日一言及日记返回 `null`，读取不会触发生成。所有接口都只读取有效聊天上下文中的当前机器人，不能传入其他机器人 ID。
+
+也可以使用对应的 `tide.chat.*(ctx, ...)` 方法。建议在 manifest 的 `requiredCapabilities` 同步声明所用能力；Token 页脚见 `examples/reply_footer`。

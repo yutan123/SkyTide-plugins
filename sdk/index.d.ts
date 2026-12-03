@@ -17,7 +17,38 @@ export interface ChatCard {
   icon?: 'note' | 'task' | 'calendar' | 'star' | 'info';
   color?: string;
 }
+export interface ReplyUsage {
+  requestCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  cacheHitTokens: number | null;
+  cacheMissTokens: number | null;
+  cacheWriteTokens: number | null;
+  estimatedFields: Array<'inputTokens' | 'outputTokens' | 'totalTokens'>;
+}
+export interface ReplyFooterEvent { botId: string; replyId: string }
+export interface BotVitals {
+  date: string;
+  updatedAt: number | null;
+  sleep: { isSleeping: boolean; minutesToday: number | null };
+  mood: { score: number | null; label: string | null };
+  stress: { score: number | null; max: number };
+  body: { heightCm: number | null; weightKg: number | null; temperatureC: number | null; heartRateBpm: number | null };
+  steps: number | null;
+  health: { status: string | null; illness: string | null; recoveryPercent: number | null };
+}
+export interface TodayQuote { date: string; text: string }
+export interface TodayDiary { date: string; content: string; createdAt: number; updatedAt: number }
+
 export interface Chat {
+  /** Requires chat.usage.read. With no messageId, returns current usage only in the footer hook. */
+  getReplyUsage(options?: {messageId?: string}): Promise<ReplyUsage | null>;
+  /** All four bot data readers require chat.botData.read, and only read the current bot. */
+  getVitals(): Promise<BotVitals | null>;
+  getEncounterDays(): Promise<number | null>;
+  getTodayQuote(): Promise<TodayQuote | null>;
+  getTodayDiary(): Promise<TodayDiary | null>;
   sendCard(options: ChatCard): Promise<Receipt>;
   readonly storage: {
     get(key: string): Promise<Json>;
@@ -243,6 +274,7 @@ export interface Tide {
   on(event: 'overlay.message', handler: (payload: {data: Json}) => void | Promise<void>): void;
   on(event: 'context.build', handler: (payload: {botId: string; text: string}) => {context: string} | void | Promise<{context: string} | void>): void;
   on(event: 'chat.message' | 'chat.sent', handler: (payload: ChatEvent, context: Context) => void | Promise<void>): void;
+  on(event: 'chat.reply.footer', handler: (payload: ReplyFooterEvent, context: Context) => string | null | void | Promise<string | null | void>): void;
   on(event: 'chat.reply.before', handler: (payload: ReplyDraft, context: Context) => ReplyDecision | void | Promise<ReplyDecision | void>): void;
   on(event: 'task.trigger', handler: (payload: TaskEvent, context: Context) => void | Promise<void>): void;
   on(event: string, handler: (payload: Json, context: Context) => Json | void | Promise<Json | void>): void;
@@ -267,6 +299,11 @@ export interface Tide {
   readonly diagnostics: {getStatus(): Promise<{pluginId: string; version: string; apiVersion: number; running: boolean; activeContexts: number; lastError: string | null; workers: {name: string; intervalMs: number; state?: 'running' | 'waiting' | 'retrying' | 'lost'; nextAt?: number; startedAt?: number; failures?: number; error?: string}[]; package?: {source: 'local'; sha256: string} | null}>};
   log(message: unknown): Promise<null>;
   readonly chat: {
+    getReplyUsage(context: Context, options?: {messageId?: string}): ReturnType<Chat['getReplyUsage']>;
+    getVitals(context: Context): ReturnType<Chat['getVitals']>;
+    getEncounterDays(context: Context): ReturnType<Chat['getEncounterDays']>;
+    getTodayQuote(context: Context): ReturnType<Chat['getTodayQuote']>;
+    getTodayDiary(context: Context): ReturnType<Chat['getTodayDiary']>;
     getContext(context: Context): ReturnType<Chat['getContext']>;
     getBotInfo(context: Context): ReturnType<Chat['getBotInfo']>;
     getRecentMessages(context: Context, options?: {limit?: number}): Promise<Message[]>;

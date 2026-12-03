@@ -31,6 +31,16 @@
       "commit": "b2d6957f987e50d3a10c6b53500129ab67fe1b4a",
       "icon": "market-icon.webp",
       "changelog": "首次发布：机器人回复自动分段；支持长延迟、三档设置、智能断句保护、文本清理替换、手动 /split 与分段预览。"
+    },
+    {
+      "id": "skytide_memewiki",
+      "name": "梗百科",
+      "author": "yutan123",
+      "description": "让机器人搜索网络梗含义、出处、使用方式。",
+      "repository": "https://github.com/qq3438802170-gif/skytide_memewiki",
+      "version": "1.0.0",
+      "commit": "2edbae962d63ad3bf5cb0a2dc0a804a96c51d686",
+      "changelog": "首次发布：查询网络梗的含义、出处和使用方式，并查看最近更新的词条。"
     }
   ],
   "revocations": []

@@ -138,14 +138,16 @@ def validate(src):
     if m.get('apiVersion', 1) != 1:
         raise ValueError('unsupported apiVersion')
     capabilities = {'chat.files', 'chat.read', 'chat.send', 'media.download', 'invocation.context', 'modules.commonjs', 'resources.read', 'ui.web', 'events.chat', 'tasks', 'notifications', 'network.transfer', 'media.requestHeaders', 'network.originPatterns', 'files', 'network.files', 'media.process', 'schema.nested', 'config.ui', 'storage.large', 'tasks.recurring', 'workers', 'runtime.sleep', 'database', 'database.vector', 'ai', 'commands', 'chat.messageActions', 'events.priority', 'network.sockets', 'network.websocket', 'network.stream', 'network.binary', 'network.endpoints', 'crypto', 'auth.pkce', 'auth.oauth', 'credentials', 'background.send', 'background.generate', 'context.inject', 'context.prompts', 'platform.editor', 'appearance.launchAnimation'}
-    capabilities.update({'appearance.launchAnimation.script', 'appearance.interfaceTheme', 'chat.reply.intercept', 'chat.scheduleText'})
-    for field, allowed in [('permissions', {'workers', 'database', 'ai', 'storage', 'files', 'media.process', 'network', 'chat.read', 'chat.send', 'chat.reply.intercept', 'media.download', 'tasks', 'notifications', 'network.sockets', 'network.cleartext', 'network.local', 'auth.browser', 'credentials', 'background.send', 'background.generate', 'context.inject', 'platform.editor'}), ('requiredCapabilities', capabilities), ('hooks', {'context.build', 'tool.before', 'tool.after', 'app.ready', 'chat.message', 'chat.sent', 'chat.reply.before', 'task.trigger'})]:
+    capabilities.update({'appearance.launchAnimation.script', 'appearance.interfaceTheme', 'chat.reply.intercept', 'chat.reply.footer', 'chat.usage.read', 'chat.botData.read', 'chat.scheduleText'})
+    for field, allowed in [('permissions', {'workers', 'database', 'ai', 'storage', 'files', 'media.process', 'network', 'chat.read', 'chat.send', 'chat.reply.intercept', 'chat.reply.footer', 'chat.usage.read', 'chat.botData.read', 'media.download', 'tasks', 'notifications', 'network.sockets', 'network.cleartext', 'network.local', 'auth.browser', 'credentials', 'background.send', 'background.generate', 'context.inject', 'platform.editor'}), ('requiredCapabilities', capabilities), ('hooks', {'context.build', 'tool.before', 'tool.after', 'app.ready', 'chat.message', 'chat.sent', 'chat.reply.before', 'chat.reply.footer', 'task.trigger'})]:
         values = m.get(field, [])
         if not isinstance(values, list) or any(not isinstance(v, str) or v not in allowed for v in values):
             raise ValueError('unsupported ' + field)
 
     if 'chat.reply.before' in m.get('hooks', []) and 'chat.reply.intercept' not in m.get('permissions', []):
         raise ValueError('chat.reply.before requires chat.reply.intercept')
+    if 'chat.reply.footer' in m.get('hooks', []) and 'chat.reply.footer' not in m.get('permissions', []):
+        raise ValueError('chat.reply.footer hook requires chat.reply.footer permission')
 
     if 'systemPermissions' in m:
         values = m['systemPermissions']

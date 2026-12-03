@@ -1,0 +1,12 @@
+{
+  "apiVersion": 1,
+  "id": "skytide.example.reply_footer",
+  "name": "Token 用量页脚示例",
+  "version": "1.0.0",
+  "description": "在每轮机器人回复末尾显示 Token 用量",
+  "author": "SkyTide",
+  "entry": "main.js",
+  "permissions": ["chat.reply.footer", "chat.usage.read"],
+  "requiredCapabilities": ["chat.reply.footer", "chat.usage.read"],
+  "hooks": ["chat.reply.footer"]
+}
