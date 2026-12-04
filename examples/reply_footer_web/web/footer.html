@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    html, body { margin: 0; background: transparent; font: 14px system-ui; }
+    .card {
+      box-sizing: border-box; margin: 3px; height: 58px; display: grid;
+      place-items: center; border: 1px solid #49a69799; border-radius: 14px;
+      color: #17564e; background: #bcebe4bb;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="usage">Token 用量</div>
+  <script>
+    document.getElementById('usage').textContent =
+      window.tideFooterData?.text ?? 'Token 用量';
+  </script>
+</body>
+</html>

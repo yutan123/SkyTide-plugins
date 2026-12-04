@@ -1,0 +1,12 @@
+{
+  "apiVersion": 1,
+  "id": "skytide.example.reply_footer_web",
+  "name": "Token 用量 Web 页脚示例",
+  "version": "1.0.0",
+  "author": "SkyTide",
+  "description": "在机器人回复下显示透明背景的 Web 卡片",
+  "entry": "main.js",
+  "permissions": ["chat.reply.footer", "chat.usage.read"],
+  "requiredCapabilities": ["chat.reply.footer", "chat.usage.read"],
+  "hooks": ["chat.reply.footer"]
+}

@@ -132,9 +132,36 @@ await context.tasks.cancel('hourly');
 
 ## 回复页脚、Token 用量和机器人生活数据
 
-- `chat.reply.footer`：在 manifest 的 `hooks` 和 `permissions` 声明同名项。监听 `tide.on('chat.reply.footer', async ({botId, replyId}, ctx) => ...)`，返回最多 240 字符的单行纯文本，或返回 `null` / 不返回任何内容。一个插件注册多个处理器时，每个都收到原始事件；最后一个显式返回值生效，`null` 可清空先前结果。不同插件的页脚按插件优先级显示。该钩子只用于产生当前回复页脚，不改正文，不进入模型上下文；分段时只在最后一条下显示。钩子超时或报错不会阻止回复。
+- `chat.reply.footer`：在 manifest 的 `hooks` 和 `permissions` 声明同名项。监听 `tide.on('chat.reply.footer', async ({botId, replyId}, ctx) => ...)`，返回最多 240 字符的单行纯文本，或返回 `{ text: '合计 50 Token', color: '#3978C5' }` 自定义文字颜色。颜色只接受 `#RRGGBB`，省略或无效时使用当前主题的默认页脚颜色；兼容旧版客户端时请返回纯文本。也可返回 `null` / 不返回任何内容。一个插件注册多个处理器时，每个都收到原始事件；最后一个显式返回值生效，`null` 可清空先前结果。不同插件的页脚按插件优先级显示。该钩子只用于产生当前回复页脚，不改正文，不进入模型上下文；分段时只在最后一条下显示。用户可长按单条页脚删除，不影响正文、其他页脚或用量统计。钩子超时或报错不会阻止回复。
 - `chat.usage.read`：`ctx.chat.getReplyUsage()` 在页脚钩子里读取当前轮；在有聊天上下文的其他事件或工具里，可用 `getReplyUsage({messageId})` 查询同一机器人的历史助手消息。包括 `requestCount`、`inputTokens`、`outputTokens`、`totalTokens`、`cacheHitTokens`、`cacheMissTokens`、`cacheWriteTokens` 和 `estimatedFields`。用量汇总该轮的模型请求（包括工具调用后的续写），不包含语音合成或插件自己的请求。缓存属于输入统计，不能再加进合计；缓存值 `0` 表示已知为零，`null` 表示至少一笔缺失或不能确定。旧消息没有记录时返回 `null`；删掉存有元数据的末条消息也会删掉该轮页脚和用量。
 - `chat.botData.read`：`ctx.chat.getVitals()` 返回已保存的角色模拟数据，包括心情、压力、身高/体重/体温/心率、健康状态、步数，以及已结束睡眠的分钟数（按结束日归属）。日期和时间以设备当地时间为准，时间戳为 Unix 毫秒。当天未记录步数/睡眠时返回 `null`，不会将昨日记录当成今天。
 - 同一权限下，`ctx.chat.getEncounterDays()` 返回相遇天数（创建当天算第 1 天）；`getTodayQuote()` 返回 `{date, text}`；`getTodayDiary()` 返回 `{date, content, createdAt, updatedAt}`。尚未生成的今日一言及日记返回 `null`，读取不会触发生成。所有接口都只读取有效聊天上下文中的当前机器人，不能传入其他机器人 ID。
 
 也可以使用对应的 `tide.chat.*(ctx, ...)` 方法。建议在 manifest 的 `requiredCapabilities` 同步声明所用能力；Token 页脚见 `examples/reply_footer`。
+
+#### 在回复末尾嵌入卡片
+
+卡片继续使用同一个 `chat.reply.footer` 钩子。不同插件的文字和卡片按插件优先级依次纵向排列，每项都可以独立长按删除。
+
+```js
+tide.on('chat.reply.footer', async (_, ctx) => {
+  const usage = await ctx.chat.getReplyUsage();
+  if (!usage) return null;
+  const text = `合计 ${usage.totalTokens} Token`;
+  if (!tide.capabilities.includes('chat.reply.footer.card')) return text;
+  return {
+    type: 'web',
+    entry: 'web/footer.html',
+    width: 280,
+    height: 100,
+    transparent: true,
+    text, // WebView 不可用时显示
+    data: { totalTokens: usage.totalTokens },
+  };
+});
+```
+
+- `type: 'card'` 由宿主绘制，可传 `title`、`text`、`color`、`width`、`height`、`transparent`；标题和正文至少有一项。省略高度时按内容排版。
+- `type: 'web'` 在 Android 的聊天列表内打开当前插件包中的 `.html` 入口，入口所在目录及其子目录可放 CSS、JS 和图片等静态资源。通过 `window.tideFooterData` 读取本次页脚的 JSON 数据（最多 16 KiB）。页面可使用 DOM 和 CSS 自定义布局，设置 `transparent: true` 并让 HTML 和 body 保持透明可露出聊天背景。内嵌页面没有 `tideUI` 或宿主权限桥，不访问外部网络。插件停用、卸载、版本不匹配、加载失败或平台不支持时显示备用文字。
+- 尺寸使用逻辑像素：宽度 80–720，且不超过可用聊天宽度；高度 48–720，Web 默认 160。未填宽度时使用可用宽度。卡片保存在回复展示数据里，不进入模型上下文。
+- 只支持新版宿主的插件可以在 `requiredCapabilities` 声明 `chat.reply.footer.card`；兼容旧版时请按上例在运行时探测并回退到文字。不需要新增权限；读取 Token 仍额外需要 `chat.usage.read`。完整示例见 `examples/reply_footer_web`。

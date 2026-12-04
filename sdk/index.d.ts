@@ -28,6 +28,34 @@ export interface ReplyUsage {
   estimatedFields: Array<'inputTokens' | 'outputTokens' | 'totalTokens'>;
 }
 export interface ReplyFooterEvent { botId: string; replyId: string }
+export interface ReplyFooterCardStyle {
+  /** Logical pixels; width is also limited by the available chat area. */
+  width?: number;
+  height?: number;
+  transparent?: boolean;
+  color?: string;
+}
+export interface NativeReplyFooterCard extends ReplyFooterCardStyle {
+  type: 'card';
+  title?: string;
+  text?: string;
+}
+export interface WebReplyFooterCard extends ReplyFooterCardStyle {
+  type: 'web';
+  /** Package-relative .html path. */
+  entry: string;
+  /** Fallback text when the inline WebView isn't available. */
+  text?: string;
+  title?: string;
+  /** JSON-serializable data exposed as window.tideFooterData (up to 16 KiB). */
+  data?: unknown;
+}
+export type ReplyFooter = string | NativeReplyFooterCard | WebReplyFooterCard | {
+  type?: 'text';
+  text: string;
+  /** Text color in #RRGGBB format; omit to use the current theme. */
+  color?: string;
+};
 export interface BotVitals {
   date: string;
   updatedAt: number | null;
@@ -274,7 +302,7 @@ export interface Tide {
   on(event: 'overlay.message', handler: (payload: {data: Json}) => void | Promise<void>): void;
   on(event: 'context.build', handler: (payload: {botId: string; text: string}) => {context: string} | void | Promise<{context: string} | void>): void;
   on(event: 'chat.message' | 'chat.sent', handler: (payload: ChatEvent, context: Context) => void | Promise<void>): void;
-  on(event: 'chat.reply.footer', handler: (payload: ReplyFooterEvent, context: Context) => string | null | void | Promise<string | null | void>): void;
+  on(event: 'chat.reply.footer', handler: (payload: ReplyFooterEvent, context: Context) => ReplyFooter | null | void | Promise<ReplyFooter | null | void>): void;
   on(event: 'chat.reply.before', handler: (payload: ReplyDraft, context: Context) => ReplyDecision | void | Promise<ReplyDecision | void>): void;
   on(event: 'task.trigger', handler: (payload: TaskEvent, context: Context) => void | Promise<void>): void;
   on(event: string, handler: (payload: Json, context: Context) => Json | void | Promise<Json | void>): void;

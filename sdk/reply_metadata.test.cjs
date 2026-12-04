@@ -21,6 +21,17 @@ test('footer hook passes original payload and defaults to no footer', async () =
     });
   `);
   assert.equal(await call(host), 'count');
+  host.load("tide.on('chat.reply.footer', () => ({text: 'count', color: '#3978C5'}))");
+  assert.deepEqual(await call(host), {text: 'count', color: '#3978C5'});
+  host.load(`
+    tide.on('chat.reply.footer', () => {
+      if (!tide.capabilities.includes('chat.reply.footer.card')) throw new Error('missing capability');
+      return {type: 'web', entry: 'web/footer.html', transparent: true, data: {count: 2}};
+    });
+  `);
+  assert.deepEqual(await call(host), {
+    type: 'web', entry: 'web/footer.html', transparent: true, data: {count: 2},
+  });
   host.load("tide.on('chat.reply.footer', () => null)");
   assert.equal(await call(host), null);
 });
@@ -33,6 +44,17 @@ test('example shows actual zero, estimates and never exposes unknown cache as ze
   host.load(fs.readFileSync(path.join(__dirname, '../examples/reply_footer/main.js'), 'utf8'));
   assert.equal(await call(host), '输入 20 · 输出 约 5 · 合计 25 · 缓存命中 0');
   assert.deepEqual(host.calls[0].args, {contextToken: 'scope-42'});
+});
+
+test('Web footer example passes only its display data and a fallback', async () => {
+  const host = createMock({handlers: {'chat.getReplyUsage': () => ({
+    totalTokens: 25, estimatedFields: ['totalTokens'],
+  })}});
+  host.load(fs.readFileSync(path.join(__dirname, '../examples/reply_footer_web/main.js'), 'utf8'));
+  assert.deepEqual(await call(host), {
+    type: 'web', entry: 'web/footer.html', width: 220, height: 64, transparent: true,
+    text: '合计 约 25 Token', data: {text: '合计 约 25 Token'},
+  });
 });
 
 test('current bot readers forward only the scoped context', async () => {
